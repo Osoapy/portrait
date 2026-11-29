@@ -244,11 +244,15 @@ textarea:focus-visible {
 .taskbar button:hover {
   background: #f6f6f6;
 }
+.taskbar .task-lang,
 .taskbar .task-print {
-  margin-left: auto;
   font:
     10px Tahoma,
     sans-serif;
+  cursor: pointer;
+}
+.taskbar .task-lang {
+  margin-left: auto;
 }
 .task-time {
   align-self: center;
@@ -281,10 +285,9 @@ textarea:focus-visible {
 }
 .about-heading span {
   font:
-    900 clamp(64px, 6.4vw, 98px) / 0.78 Impact,
-    "Arial Black",
-    sans-serif;
-  letter-spacing: -0.075em;
+    italic 400 clamp(56px, 6vw, 86px) / 0.8 Georgia,
+    serif;
+  letter-spacing: -0.08em;
 }
 .about-heading strong {
   font:
@@ -1059,7 +1062,7 @@ textarea:focus-visible {
   .taskbar {
     overflow-x: auto;
   }
-  .taskbar .task-print {
+  .taskbar .task-lang {
     margin-left: 0;
   }
   .task-time {
@@ -1108,6 +1111,7 @@ textarea:focus-visible {
   .taskbar button {
     padding: 0 11px;
   }
+  .taskbar .task-lang,
   .taskbar .task-print {
     order: -1;
   }
@@ -1385,6 +1389,7 @@ textarea:focus-visible {
   }
   .taskbar { gap: 4px; scroll-padding-inline: 6px; }
   .taskbar a { min-height: 44px; padding-inline: 14px; }
+  .taskbar .task-lang,
   .taskbar .task-print { order: 0; margin-left: 0; }
   .task-time { display: none; }
   .page-section { scroll-margin-top: 60px; }

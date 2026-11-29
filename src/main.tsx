@@ -7,20 +7,22 @@ import { experience, highlights, profile } from "./data/profile";
 import { projects } from "./data/projects";
 import { skillVisuals, type SkillVisual } from "./data/skillVisuals";
 import { useAwayReminder } from "./useAwayReminder";
+import { LangProvider, useLang } from "./i18n";
 import "./styles.css";
 
 const tabs = [
-  { href: "#sobre", label: "sobre mim" },
-  { href: "#experiencia", label: "experiência" },
-  { href: "#projetos", label: "projetos" },
-  { href: "#formacao", label: "formação" },
-  { href: "#contato", label: "contato" },
-];
+  { href: "#sobre", key: "about" },
+  { href: "#experiencia", key: "experience" },
+  { href: "#projetos", key: "projects" },
+  { href: "#formacao", key: "education" },
+  { href: "#contato", key: "contact" },
+] as const;
 function SocialIcon({ name }: { name: "github" | "gmail" | "linkedin" | "whatsapp" }) {
   return <img className="social-icon" src={new URL(`./assets/social/${name}.svg`, import.meta.url).href} alt="" width="18" height="18" />;
 }
 
-const whatsappUrl = `https://wa.me/${profile.phone.replace(/\D/g, "")}?text=${encodeURIComponent("Olá, João! Vi seu portfólio e gostaria de conversar sobre um projeto ou oportunidade.")}`;
+const whatsappUrl = (message: string) => `https://wa.me/${profile.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
+const currentYear = new Date().getFullYear();
 const curriculumUrl = "https://osoapy.github.io/my-curriculum/";
 
 function Folder({ label }: { label: string }) {
@@ -40,6 +42,7 @@ function RetroWindow({ title, className, children }: {
   const scrollPositionRef = useRef({ x: 0, y: 0 });
   const [minimized, setMinimized] = useState(false);
   const [maximized, setMaximized] = useState(false);
+  const { ui } = useLang();
 
   function restoreScroll() {
     const root = document.documentElement;
@@ -88,13 +91,13 @@ function RetroWindow({ title, className, children }: {
         <div className="titlebar">
           <span>{title}</span>
           <div className="title-controls">
-            <button type="button" aria-label={`${minimized ? "Restaurar" : "Minimizar"} ${title}`} aria-expanded={!minimized} onClick={minimize}>
+            <button type="button" aria-label={`${minimized ? ui.window.restore : ui.window.minimize} ${title}`} aria-expanded={!minimized} onClick={minimize}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12.5h10" /></svg>
             </button>
-            <button type="button" ref={maximizeRef} aria-label={`${maximized ? "Sair da tela cheia de" : minimized ? "Restaurar" : "Maximizar"} ${title}`} onClick={maximize}>
+            <button type="button" ref={maximizeRef} aria-label={`${maximized ? ui.window.exitFullscreen : minimized ? ui.window.restore : ui.window.maximize} ${title}`} onClick={maximize}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" /></svg>
             </button>
-            <button type="button" className="window-close" aria-label={`Fechar ${title}`} onClick={() => {
+            <button type="button" className="window-close" aria-label={`${ui.window.close} ${title}`} onClick={() => {
               if (maximized) { restore(); return; }
               window.dispatchEvent(new CustomEvent("portfolio-error", { detail: title }));
             }}>
@@ -113,6 +116,7 @@ type WindowError = { id: number; title: string };
 
 function ErrorWindow({ error, onClose }: { error: WindowError; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { ui } = useLang();
   useEffect(() => { ref.current?.showPopover(); }, []);
   // Bounce across each axis to form a repeating zigzag, keeping the whole window on screen.
   const bounce = (step: number, period: number) => 1 - Math.abs((step % period) / (period / 2) - 1);
@@ -122,10 +126,10 @@ function ErrorWindow({ error, onClose }: { error: WindowError; onClose: () => vo
   } as CSSProperties;
   return createPortal(
     <div ref={ref} popover="manual" className="window-error" role="dialog"
-      aria-label={`Erro ao fechar ${error.title}`} style={style}
+      aria-label={ui.error.label(error.title)} style={style}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-      <div className="titlebar"><span>Erro do sistema</span><div className="title-controls">
-        <button type="button" className="window-close" aria-label="Fechar erro" onClick={onClose}>
+      <div className="titlebar"><span>{ui.error.bar}</span><div className="title-controls">
+        <button type="button" className="window-close" aria-label={ui.error.close} onClick={onClose}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9m0-9-9 9" /></svg>
         </button>
       </div></div>
@@ -134,7 +138,7 @@ function ErrorWindow({ error, onClose }: { error: WindowError; onClose: () => vo
           <circle cx="16" cy="16" r="14" fill="#c62b25" stroke="#801b17" strokeWidth="2" />
           <path d="m10 10 12 12m0-12L10 22" stroke="white" strokeWidth="4" />
         </svg>
-        <div><h2>Não foi possível fechar {error.title}.</h2><p>Esta janela faz parte do meu portfólio. Você pode minimizá-la ou continuar explorando!</p></div>
+        <div><h2>{ui.error.heading(error.title)}</h2><p>{ui.error.body}</p></div>
       </div>
       <div className="error-actions"><button type="button" className="send-button" onClick={onClose}>OK</button></div>
     </div>, document.body,
@@ -186,34 +190,38 @@ function Skill({ name }: { name: string }) {
 
 function Taskbar() {
   const [time, setTime] = useState(new Date());
+  const { ui, toggleLang } = useLang();
   useEffect(() => {
     const interval = window.setInterval(() => setTime(new Date()), 30000);
     return () => window.clearInterval(interval);
   }, []);
   return (
-    <nav className="taskbar" aria-label="Seções do currículo">
+    <nav className="taskbar" aria-label={ui.navLabel}>
       {tabs.map((tab) => (
         <a className="task-tab" href={tab.href} key={tab.href}>
-          {tab.label}
+          {ui.tabs[tab.key]}
         </a>
       ))}
+      <button type="button" className="task-lang" onClick={toggleLang} title={ui.switchLangTitle}>
+        {ui.switchLang}
+      </button>
       <a
         className="task-print"
         href={curriculumUrl}
         target="_blank"
         rel="noopener noreferrer"
-        title="Abrir meu currículo em outra aba"
+        title={ui.resumeTitle}
       >
-        CURRÍCULO / PDF ↗
+        {ui.resume}
       </a>
       <time className="task-time" dateTime={time.toISOString()}>
-        {time.toLocaleDateString("pt-BR", {
+        {time.toLocaleDateString(ui.locale, {
           day: "2-digit",
           month: "2-digit",
           year: "numeric",
         })}{" "}
         &nbsp;{" "}
-        {time.toLocaleTimeString("pt-BR", {
+        {time.toLocaleTimeString(ui.locale, {
           hour: "2-digit",
           minute: "2-digit",
         })}
@@ -225,6 +233,7 @@ function Taskbar() {
 function ReturnReminder({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const { ui } = useLang();
 
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -268,30 +277,27 @@ function ReturnReminder({ onClose }: { onClose: () => void }) {
       >
         <header className="return-titlebar">
           <img src={mark} alt="" width="16" height="16" />
-          <b>Uma mensagem para você</b>
-          <button ref={closeRef} onClick={onClose} aria-label="Fechar aviso">
+          <b>{ui.reminder.bar}</b>
+          <button ref={closeRef} onClick={onClose} aria-label={ui.reminder.close}>
           </button>
         </header>
         <div className="return-body">
           <img src={mark} alt="" width="42" height="42" />
           <div>
-            <h2 id="return-title">Você voltou!</h2>
-            <p>
-              Gostou de algum projeto? Entre em contato comigo!
-              Vou adorar saber da sua ideia.
-            </p>
+            <h2 id="return-title">{ui.reminder.heading}</h2>
+            <p>{ui.reminder.body}</p>
           </div>
         </div>
         <div className="return-actions">
-          <button onClick={onClose}>Agora não</button>
+          <button onClick={onClose}>{ui.reminder.later}</button>
           <a href="#contato" onClick={() => {
             onClose();
             window.setTimeout(() => document.getElementById("contact-name")?.focus({ preventScroll: true }), 0);
           }}>
-            Entrar em contato
+            {ui.reminder.contact}
           </a>
         </div>
-        <div className="return-status">João Gabriel - Portfólio pessoal</div>
+        <div className="return-status">{ui.reminder.status}</div>
       </section>
     </div>
   );
@@ -300,36 +306,34 @@ function ReturnReminder({ onClose }: { onClose: () => void }) {
 function ProjectExplorer() {
   const [selected, setSelected] = useState(0);
   const project = projects[selected];
+  const { ui, t } = useLang();
   return (
     <div className="explorer">
       <div className="explorer-intro">
         <div className="explorer-title">
-          <span>meus</span>
-          <strong>projetos</strong>
-          <small>coleção / 2022-2026</small>
+          <span>{ui.explorer.my}</span>
+          <strong>{ui.explorer.projects}</strong>
+          <small>{ui.explorer.collection} / 2024-{currentYear}</small>
         </div>
-        <p>
-          Projetos de software e ideias que ganharam forma. Escolha uma pasta
-          para ler mais.
-        </p>
+        <p>{ui.explorer.intro}</p>
         <article className="project-detail" aria-live="polite">
-          <span>ARQUIVO 0{selected + 1}</span>
-          <h3>{project.title}</h3>
-          <p>{project.description}</p>
+          <span>{ui.explorer.file} 0{selected + 1}</span>
+          <h3>{t(project.title)}</h3>
+          <p>{t(project.description)}</p>
           <p>
-            <b>Tecnologias:</b> {project.stack.join(", ")}
+            <b>{ui.explorer.stack}</b> {project.stack.map(t).join(", ")}
           </p>
           <p>
-            <b>Equipe:</b> {project.team}
+            <b>{ui.explorer.team}</b> {t(project.team)}
           </p>
           {project.url ? (
-            <External href={project.url}>abrir projeto ↗</External>
+            <External href={project.url}>{ui.explorer.open}</External>
           ) : (
-            <small>Link público indisponível.</small>
+            <small>{ui.explorer.noLink}</small>
           )}
         </article>
       </div>
-      <div className="folder-list" role="group" aria-label="Escolha um projeto">
+      <div className="folder-list" role="group" aria-label={ui.explorer.choose}>
         {projects.map((item, index) => (
           <button
             key={item.id}
@@ -337,7 +341,7 @@ function ProjectExplorer() {
             onClick={() => setSelected(index)}
             aria-pressed={selected === index}
           >
-            <Folder label={item.title} />
+            <Folder label={t(item.title)} />
           </button>
         ))}
       </div>
@@ -348,6 +352,7 @@ function ProjectExplorer() {
 function ContactForm() {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
   const sendingRef = useRef(false);
+  const { ui } = useLang();
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -381,24 +386,24 @@ function ContactForm() {
   }
 
   return (
-    <RetroWindow className="contact-compose" title="Nova mensagem">
-      <div className="compose-recipient"><span>Para</span> {profile.email}</div>
-      <form onSubmit={submit} aria-label="Enviar mensagem" aria-busy={status === "sending"}>
+    <RetroWindow className="contact-compose" title={ui.form.window}>
+      <div className="compose-recipient"><span>{ui.form.to}</span> {profile.email}</div>
+      <form onSubmit={submit} aria-label={ui.form.label} aria-busy={status === "sending"}>
         <input type="hidden" name="_subject" value="Novo contato pelo portfólio" />
         <input type="hidden" name="_template" value="table" />
         <input className="form-trap" type="text" name="_honey" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <fieldset disabled={status === "sending"}>
-          <label htmlFor="contact-name">Seu nome</label>
-          <input id="contact-name" name="name" autoComplete="name" required maxLength={100} placeholder="Como posso te chamar?" />
-          <label htmlFor="contact-email">Seu e-mail</label>
-          <input id="contact-email" name="email" type="email" autoComplete="email" required maxLength={254} placeholder="voce@exemplo.com" />
-          <label htmlFor="contact-message">Mensagem</label>
-          <textarea id="contact-message" name="message" required minLength={10} maxLength={5000} rows={5} placeholder="Me conte sobre sua ideia ou oportunidade…" />
-          <button className="send-button" type="submit">{status === "sending" ? "Enviando…" : "Enviar mensagem ↗"}</button>
+          <label htmlFor="contact-name">{ui.form.name}</label>
+          <input id="contact-name" name="name" autoComplete="name" required maxLength={100} placeholder={ui.form.namePlaceholder} />
+          <label htmlFor="contact-email">{ui.form.email}</label>
+          <input id="contact-email" name="email" type="email" autoComplete="email" required maxLength={254} placeholder={ui.form.emailPlaceholder} />
+          <label htmlFor="contact-message">{ui.form.message}</label>
+          <textarea id="contact-message" name="message" required minLength={10} maxLength={5000} rows={5} placeholder={ui.form.messagePlaceholder} />
+          <button className="send-button" type="submit">{status === "sending" ? ui.form.sending : ui.form.send}</button>
         </fieldset>
         <div className="form-feedback" role="status" aria-live="polite">
-          {status === "success" && "Mensagem encaminhada! Obrigado por entrar em contato."}
-          {status === "error" && <>Não consegui confirmar o envio. Sua mensagem continua aqui para tentar novamente. Você também pode <a href={`mailto:${profile.email}`} target="_blank" rel="noopener noreferrer">me escrever por e-mail</a>.</>}
+          {status === "success" && ui.form.success}
+          {status === "error" && <>{ui.form.errorBefore}<a href={`mailto:${profile.email}`} target="_blank" rel="noopener noreferrer">{ui.form.errorLink}</a>.</>}
         </div>
       </form>
     </RetroWindow>
@@ -407,6 +412,8 @@ function ContactForm() {
 
 function App() {
   const { showReminder, closeReminder } = useAwayReminder();
+  const { ui, t } = useLang();
+  const whatsapp = whatsappUrl(ui.whatsappMessage);
   useEffect(() => {
     document.documentElement.style.scrollBehavior = "auto";
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
@@ -424,22 +431,22 @@ function App() {
             <span>joao.exe</span>
           </a>
           <a href="#projetos">
-            <Folder label="meus arquivos" />
+            <Folder label={ui.desktop.files} />
           </a>
           <a href="#contato">
             <span className="mail-icon" aria-hidden="true">
               ✉
             </span>
-            <span>contato</span>
+            <span>{ui.desktop.contact}</span>
           </a>
         </div>
         <div className="wallpaper-title">
-          <span className="year">2026-</span>
-          <h1>PORTFÓLIO</h1>
-          <p>por João Gabriel Vieira Silva</p>
+          <span className="year">{currentYear}-</span>
+          <h1>{ui.hero.title}</h1>
+          <p>{ui.hero.by}</p>
         </div>
         <span className="wallpaper-version">
-          versão 1.6.43+61
+          {ui.hero.version} 1.6.43+61
         </span>
       </header>
 
@@ -449,16 +456,16 @@ function App() {
         <section id="sobre" className="about page-section">
           <div className="about-text">
             <div className="about-heading">
-              <span>sobre</span>
-              <strong>mim!</strong>
+              <span>{ui.about.title1}</span>
+              <strong>{ui.about.title2}</strong>
             </div>
             <h2>{profile.name}</h2>
-            <p>{profile.intro}</p>
-            <h3>HABILIDADES</h3>
+            <p>{t(profile.intro)}</p>
+            <h3>{ui.about.skills}</h3>
             <div className="skill-groups">
               {profile.skills.map((group) => (
-                <div className="skill-group" key={group.group}>
-                  <h4>{group.group}</h4>
+                <div className="skill-group" key={t(group.group)}>
+                  <h4>{t(group.group)}</h4>
                   <div>
                     {group.items.map((skill) => (
                       <Skill key={skill} name={skill} />
@@ -470,9 +477,9 @@ function App() {
           </div>
           <div className="about-windows">
             <RetroWindow className="photo-window" title="MEET-JOAO">
-              <img src={photo} alt="Foto de João Gabriel" />
+              <img src={photo} alt={ui.about.photoAlt} />
               <div className="window-status">
-                joao_gabriel.png &nbsp; • &nbsp; 100%
+                joao_gabriel.png (100%)
               </div>
             </RetroWindow>
             <RetroWindow className="social-window" title="SOCIALS">
@@ -481,12 +488,12 @@ function App() {
                   <SocialIcon name="github" /> github.com/Osoapy ↗
                 </External>
                 <External href={profile.linkedin}>
-                  <SocialIcon name="linkedin" /> LinkedIn / João Gabriel ↗
+                  <SocialIcon name="linkedin" /> {ui.socials.linkedin}
                 </External>
                 <a href={`mailto:${profile.email}`} target="_blank" rel="noopener noreferrer">
-                  <SocialIcon name="gmail" /> enviar e-mail ↗
+                  <SocialIcon name="gmail" /> {ui.socials.email}
                 </a>
-                <External href={whatsappUrl}><SocialIcon name="whatsapp" /> conversar no WhatsApp ↗</External>
+                <External href={whatsapp}><SocialIcon name="whatsapp" /> {ui.socials.whatsapp}</External>
               </div>
             </RetroWindow>
           </div>
@@ -494,31 +501,28 @@ function App() {
 
         <div className="window-divider">
           <span>curriculo.doc</span>
-          <span>experiência profissional</span>
+          <span>{ui.experience.divider}</span>
         </div>
 
         <section id="experiencia" className="experience page-section">
           <div className="section-side">
-            <span className="section-code">01 / HISTÓRICO</span>
+            <span className="section-code">{ui.experience.code}</span>
             <h2>
-              onde
+              {ui.experience.title1}
               <br />
-              <em>trabalhei.</em>
+              <em>{ui.experience.title2}</em>
             </h2>
-            <p>
-              Experiências em desenvolvimento de software e equipes
-              multidisciplinares.
-            </p>
+            <p>{ui.experience.intro}</p>
           </div>
           <div className="jobs">
             {experience.map((job) => (
-              <article className="job" key={`${job.company}-${job.period}`}>
+              <article className="job" key={`${job.company}-${t(job.period)}`}>
                 <div className="job-title">
-                  <h3>{job.role}</h3>
-                  <span>{job.period}</span>
+                  <h3>{t(job.role)}</h3>
+                  <span>{t(job.period)}</span>
                 </div>
                 <b>{job.company}</b>
-                <p>{job.description}</p>
+                <p>{t(job.description)}</p>
               </article>
             ))}
           </div>
@@ -526,7 +530,7 @@ function App() {
 
         <div className="window-divider">
           <span>projetos.exe</span>
-          <span>{projects.length} projetos</span>
+          <span>{ui.projectsDivider(projects.length)}</span>
         </div>
 
         <section id="projetos" className="projects page-section">
@@ -535,64 +539,64 @@ function App() {
 
         <div className="window-divider">
           <span>formacao.txt</span>
-          <span>formação & conquistas</span>
+          <span>{ui.education.divider}</span>
         </div>
 
         <section id="formacao" className="education page-section">
           <div className="section-side">
-            <span className="section-code">02 / CONHECIMENTO</span>
+            <span className="section-code">{ui.education.code}</span>
             <h2>
-              onde
+              {ui.education.title1}
               <br />
-              <em>estudei.</em>
+              <em>{ui.education.title2}</em>
             </h2>
-            <p>Formação acadêmica, ensino e outras atividades.</p>
+            <p>{ui.education.intro}</p>
           </div>
           <div className="jobs education-list">
             {profile.education.map((item) => (
-              <article className="job" key={item.title}>
+              <article className="job" key={t(item.title)}>
                 <div className="job-title">
-                  <h3>{item.title}</h3>
-                  <span>{item.period}</span>
+                  <h3>{t(item.title)}</h3>
+                  <span>{t(item.period)}</span>
                 </div>
-                <b>{item.institution}</b>
+                <b>{t(item.institution)}</b>
               </article>
             ))}
-            <h3 className="extras-title">CURSOS & CONQUISTAS</h3>
+            <h3 className="extras-title">{ui.education.extras}</h3>
             <ul className="education-extras">
               {highlights.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={t(item)}>{t(item)}</li>
               ))}
             </ul>
-            <h3 className="extras-title">IDIOMAS</h3>
+            <h3 className="extras-title">{ui.education.languages}</h3>
             <p className="education-languages">
-              {profile.languages.join(" · ")}
+              {profile.languages.map(t).join(", ")}
             </p>
           </div>
         </section>
 
         <div className="window-divider">
           <span>mensagem.msg</span>
-          <span>vamos conversar</span>
+          <span>{ui.contact.divider}</span>
         </div>
 
         <section id="contato" className="contact page-section">
           <div>
-            <span className="section-code">03 / FALE COMIGO</span>
+            <span className="section-code">{ui.contact.code}</span>
             <h2>
-              vamos
+              {ui.contact.title1}
               <br />
-              <em>conversar?</em>
+              <em>{ui.contact.title2}</em>
             </h2>
-            <p>Para projetos, oportunidades ou só para trocar ideias:</p>
+            <p>{ui.contact.intro}</p>
             <a className="email-link" href={`mailto:${profile.email}`} target="_blank" rel="noopener noreferrer">
               {profile.email}
             </a>
-            <p className="phone"><External href={whatsappUrl}>{profile.phone} / WhatsApp ↗</External></p>
+            <p className="phone"><External href={whatsapp}>{profile.phone} / WhatsApp ↗</External></p>
             <div className="contact-links">
               <External href={profile.github}>GitHub ↗</External>
               <External href={profile.linkedin}>LinkedIn ↗</External>
-              <External href={curriculumUrl}>Currículo / PDF ↗</External>
+              <External href={curriculumUrl}>{ui.contact.resume}</External>
             </div>
           </div>
           <ContactForm />
@@ -600,10 +604,10 @@ function App() {
       </main>
       <footer className="footer">
         <span>
-          © {new Date().getFullYear()} {profile.name}
+          © {currentYear} {profile.name}
         </span>
-        <span>aprendendo a ser a mudança</span>
-        <a href="#inicio">↑ voltar ao topo</a>
+        <span>{ui.footer.motto}</span>
+        <a href="#inicio">{ui.footer.top}</a>
       </footer>
       <ErrorStack />
       {showReminder && <ReturnReminder onClose={closeReminder} />}
@@ -611,4 +615,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <LangProvider>
+    <App />
+  </LangProvider>,
+);
